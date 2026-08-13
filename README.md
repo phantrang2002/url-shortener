@@ -4,6 +4,12 @@ Node.js + MySQL + Redis URL shortener with **Snowflake → Base62** IDs, multi-l
 
 **Documentation:** [docs/SUMMARY.md](docs/SUMMARY.md)
 
+## Dark mode UI: 
+<img width="1854" height="1077" alt="image" src="https://github.com/user-attachments/assets/2a1455b9-02a3-4f39-8126-43810b739134" />
+
+## Light mode UI:
+<img width="1854" height="1077" alt="image" src="https://github.com/user-attachments/assets/732e94a5-148e-43b2-afec-a36041d2b799" />
+
 ---
 
 ## English
