@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createUrl, deactivateUrl, extractCode, getUrlMeta } from './api.js';
 import { ClearableInput } from './components/ClearableInput.jsx';
 import { LinkTicket } from './components/LinkTicket.jsx';
 import { toIsoFromLocal } from './format.js';
 import { messages } from './i18n.js';
 import { loadHistory, patchHistory, removeHistory, upsertHistory } from './storage.js';
+import { applyTheme, hasSavedTheme, loadTheme, subscribeSystemTheme } from './theme.js';
 
 const CODE_PATTERN = /^[0-9A-Za-z]{1,16}$/;
 
@@ -19,7 +20,18 @@ function FieldError({ id, message }) {
 
 export function App() {
   const [locale, setLocale] = useState('en');
+  const [theme, setTheme] = useState(() => loadTheme());
   const t = messages[locale];
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (hasSavedTheme()) return undefined;
+    return subscribeSystemTheme(setTheme);
+  }, [theme]);
 
   const [url, setUrl] = useState('');
   const [expiresLocal, setExpiresLocal] = useState('');
@@ -219,13 +231,26 @@ export function App() {
           <p className="brand">{t.brand}</p>
           <p className="tagline">{t.tagline}</p>
         </div>
-        <button
-          type="button"
-          className="lang"
-          onClick={() => setLocale((prev) => (prev === 'en' ? 'vi' : 'en'))}
-        >
-          {t.lang}
-        </button>
+        <div className="top__actions">
+          <button
+            type="button"
+            className="chip"
+            onClick={() => {
+              setTheme(nextTheme);
+              applyTheme(nextTheme, { persist: true });
+            }}
+            aria-label={nextTheme === 'light' ? t.themeToLight : t.themeToDark}
+          >
+            {nextTheme === 'light' ? t.themeLight : t.themeDark}
+          </button>
+          <button
+            type="button"
+            className="chip"
+            onClick={() => setLocale((prev) => (prev === 'en' ? 'vi' : 'en'))}
+          >
+            {t.lang}
+          </button>
+        </div>
       </header>
 
       <main className="grid">

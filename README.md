@@ -154,7 +154,7 @@ docker-compose.yml  # Local MySQL + Redis
 
 ## Tiếng Việt
 
-Tài liệu đầy đủ: [docs/SUMMARY.md](docs/SUMMARY.md) · hướng dẫn dễ hiểu: [docs/EASY_GUIDE.md](docs/EASY_GUIDE.md)
+Tài liệu đầy đủ: [docs/SUMMARY.md](docs/SUMMARY.md) 
 
 ### Mục tiêu
 
