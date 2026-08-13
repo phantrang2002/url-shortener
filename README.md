@@ -23,19 +23,62 @@ Node.js + MySQL + Redis URL shortener with **Snowflake → Base62** IDs, multi-l
 
 No central `AUTO_INCREMENT` hotspot; safe across multiple API instances when each has a distinct `WORKER_ID`.
 
-### Read / write paths
+### Main flows (cache strategy)
 
-| Path | Flow |
-|------|------|
-| **Create** `POST /api/urls` | Snowflake → INSERT MySQL → write-through Redis + L1 → return `shortUrl` |
-| **Redirect** `GET /:code` | L1 → Redis → MySQL (singleflight on miss) → `302` + Redis `INCR` click buffer |
-| **Delete** `DELETE /api/urls/:code` | Soft-delete MySQL → invalidate Redis/L1 |
+#### Create — `POST /api/urls` (write-through)
 
-### Consistency & caching
+```text
+1. Validate URL (Zod) + block unsafe URLs (localhost, metadata IP, …)
+2. Snowflake → id, Base62 → code
+3. INSERT into MySQL
+4. Write Redis + L1 immediately  ← write-through
+5. Return 201 { shortUrl, code, ... }
+```
+
+Write-through means the short link is cache-warm right after create — the first redirect should not miss.
+
+#### Redirect — `GET /:code` (cache-aside)
+
+```text
+1. Validate code (0-9A-Za-z only)
+2. Resolve URL:
+      L1 hit?     → use immediately
+      Redis hit?  → use (+ optional early refresh)
+      Miss?       → MySQL under singleflight
+3. Missing / expired / inactive → 404 or 410
+4. Hit → HTTP 302 Location: long_url
+5. INCR click in Redis (do not UPDATE MySQL immediately)
+```
+
+#### Metadata & delete
+
+| Path | Behavior |
+|------|----------|
+| **GET** `/api/urls/:code` | Read **MySQL directly** (not cache-first); includes `clickCount`, `createdAt`, … |
+| **DELETE** `/api/urls/:code` | Soft-delete (`is_active = 0`) → invalidate Redis + L1 |
+
+### Cache ideas (advanced, still simple)
+
+| Idea | What it does |
+|------|----------------|
+| **Singleflight** | Many concurrent misses for the same `code` share **one** MySQL fetch (anti-stampede). Code: `src/cache/singleflight.js` |
+| **Negative cache** | Remember missing codes as `url:miss:{code}` in Redis for a few seconds → fewer 404 `SELECT`s |
+| **Async click count** | Each redirect: `Redis INCR clicks:{code}`; worker (`src/workers/clickFlusher.js`) periodically flushes deltas into MySQL → **eventual consistency** (MySQL may lag by a few seconds) |
+| **Redis down** | App still runs via MySQL + L1; create still needs MySQL. You only lose L2 speedup / click buffer |
+
+```text
+Redirect click path:
+
+  Redis: INCR clicks:{code}          // fast
+       ↓ (every few seconds)
+  Worker: UPDATE urls.click_count += delta
+```
+
+### Consistency & caching summary
 
 | Concern | Strategy |
 |---------|----------|
-| Create → immediate redirect | Write-through to Redis (read-your-writes) |
+| Create → immediate redirect | Write-through to Redis/L1 (read-your-writes) |
 | Disable link | DB update + cache invalidate (L1 stale ≤ L1 TTL) |
 | Click counts | **Eventual** — Redis buffer flushed to MySQL every few seconds |
 | Cache miss storm | Singleflight + negative cache (`url:miss:{code}`) |
@@ -77,22 +120,28 @@ npm run dev
 
 ### Project layout
 
-```
+```text
 src/
-  id/           Snowflake + Base62
-  cache/        L1, Redis client, cache-aside strategy, singleflight
-  db/           MySQL pool
-  services/     URL business logic
-  routes/       API + redirect
-  workers/      Click flusher
-  sql/schema.sql
+  index.js          # Boot: Redis → MySQL → app → click flusher
+  app.js            # Fastify factory + routes
+  config.js         # .env
+  id/               # Snowflake + Base62
+  cache/            # L1, Redis, strategy, singleflight
+  db/               # MySQL pool (mysql2)
+  services/         # URL business logic
+  routes/           # HTTP handlers
+  workers/          # Periodic click flush
+  sql/schema.sql    # DDL
+docker-compose.yml  # Local MySQL + Redis
 ```
+
+**Suggested reading order:** `schema.sql` → `routes/` → `services/urlService.js` → `id/` → `cache/strategy.js` (read-path heart).
 
 ---
 
 ## Tiếng Việt
 
-Tài liệu đầy đủ: [docs/SUMMARY.md](docs/SUMMARY.md)
+Tài liệu đầy đủ: [docs/SUMMARY.md](docs/SUMMARY.md) · hướng dẫn dễ hiểu: [docs/EASY_GUIDE.md](docs/EASY_GUIDE.md)
 
 ### Mục tiêu
 
@@ -104,7 +153,58 @@ Dịch vụ rút gọn URL tối ưu **đọc nhiều / ghi ít** (~100 redirect
 - **Base62** tạo mã ngắn, an toàn trên URL.
 - Lưu `id` (BIGINT PK) và `code` (UNIQUE) trong bảng `urls`.
 
-### Cache & consistency
+### Các luồng chính (cache strategy)
+
+#### Tạo link — `POST /api/urls` (write-through)
+
+```text
+1. Validate URL (Zod) + chặn URL nguy hiểm (localhost, metadata IP, …)
+2. Snowflake → id, Base62 → code
+3. INSERT vào MySQL
+4. Ghi luôn vào Redis + L1  ← write-through
+5. Trả 201 { shortUrl, code, ... }
+```
+
+**Write-through:** vừa ghi DB vừa ghi cache → tạo xong mở short link **ngay** không bị miss cache.
+
+#### Redirect — `GET /:code` (cache-aside)
+
+```text
+1. Kiểm tra code hợp lệ (chỉ 0-9A-Za-z)
+2. Tìm URL:
+      L1 hit?     → dùng luôn
+      Redis hit?  → dùng + có thể refresh sớm
+      Miss?       → hỏi MySQL (singleflight)
+3. Không có / hết hạn / inactive → 404 hoặc 410
+4. Có → HTTP 302 Location: long_url
+5. Tăng click trong Redis (không UPDATE MySQL ngay)
+```
+
+#### Metadata & xóa
+
+| Path | Hành vi |
+|------|---------|
+| **GET** `/api/urls/:code` | Đọc **trực tiếp MySQL** (không ưu tiên cache); có `clickCount`, `createdAt`, … |
+| **DELETE** `/api/urls/:code` | Soft-delete (`is_active = 0`) → xóa key Redis + L1 |
+
+### Ý tưởng cache “nâng cao” nhưng dễ hiểu
+
+| Ý tưởng | Giải thích |
+|---------|------------|
+| **Singleflight** | Nhiều request cùng lúc miss cùng `code` → chỉ **một** lần `SELECT` MySQL; các request còn lại chờ chung kết quả (chống stampede). Code: `src/cache/singleflight.js` |
+| **Negative cache** | Code không tồn tại → nhớ tạm `url:miss:{code}` trên Redis vài giây → đỡ spam `SELECT` với 404 |
+| **Click bất đồng bộ** | Mỗi redirect: `Redis INCR clicks:{code}`; worker (`src/workers/clickFlusher.js`) định kỳ flush vào MySQL → **eventual consistency** (số click MySQL có thể trễ vài giây) |
+| **Redis chết** | App **vẫn chạy** nhờ MySQL + L1; tạo link vẫn cần MySQL. Chỉ mất tăng tốc L2 / buffer click |
+
+```text
+Đường đếm click:
+
+  Redis: INCR clicks:{code}          // nhanh
+       ↓ (mỗi vài giây)
+  Worker: UPDATE urls.click_count += delta
+```
+
+### Cache & consistency (tóm tắt)
 
 - **Write-through** khi tạo link → redirect ngay không miss cache.
 - **Cache-aside** khi đọc: L1 → Redis → MySQL.
@@ -126,3 +226,22 @@ Swagger UI để test API: **http://localhost:3000/docs**
 
 Tạo link: `POST /api/urls` với body `{ "url": "https://..." }`.  
 Redirect: `GET /:code` → HTTP 302.
+
+### Cấu trúc thư mục
+
+```text
+src/
+  index.js          # Khởi động: Redis → MySQL → app → click flusher
+  app.js            # Tạo Fastify, gắn routes
+  config.js         # Đọc .env
+  id/               # Snowflake + Base62
+  cache/            # L1, Redis, strategy, singleflight
+  db/               # MySQL pool (mysql2)
+  services/         # Business logic URL
+  routes/           # HTTP handlers
+  workers/          # Flush click định kỳ
+  sql/schema.sql    # DDL
+docker-compose.yml  # MySQL + Redis local
+```
+
+**Gợi ý đọc theo thứ tự:** `schema.sql` → `routes/` → `services/urlService.js` → `id/` → `cache/strategy.js` (trái tim tối ưu đọc).
