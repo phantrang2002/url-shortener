@@ -16,6 +16,7 @@ url-shortener/
 │   └── sql/schema.sql     # DDL
 ├── scripts/migrate.js     # Apply schema via mysql2
 ├── test/                  # node:test unit tests
+├── web/                   # Vite + React UI (create / inspect / local history)
 ├── docker-compose.yml
 ├── .env.example
 ├── package.json

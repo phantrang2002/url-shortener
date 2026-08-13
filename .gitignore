@@ -1,7 +1,9 @@
 node_modules/
+web/dist/
 .env
 .DS_Store
 coverage/
 *.log
 .npm/
 .cursor/
+EASY_GUIDE.md

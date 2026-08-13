@@ -118,6 +118,18 @@ npm test
 npm run dev
 ```
 
+### Frontend (React)
+
+Vite + React UI in `web/` — create, inspect, copy, and soft-delete. History is stored in `localStorage` (the API has no list endpoint).
+
+```bash
+npm install --prefix web
+npm run dev          # API on :3000
+npm run dev:web      # UI on http://localhost:5173
+```
+
+Vite proxies `/api` to the Fastify server. Short links still open on `BASE_URL` (`http://localhost:3000/<code>`) so redirects work.
+
 ### Project layout
 
 ```text
@@ -132,6 +144,7 @@ src/
   routes/           # HTTP handlers
   workers/          # Periodic click flush
   sql/schema.sql    # DDL
+web/                # Vite + React UI
 docker-compose.yml  # Local MySQL + Redis
 ```
 
@@ -222,6 +235,13 @@ docker compose up -d
 npm install && npm test && npm run dev
 ```
 
+Frontend React (`web/`):
+
+```bash
+npm install --prefix web
+npm run dev:web      # http://localhost:5173  (API vẫn chạy ở :3000)
+```
+
 Swagger UI để test API: **http://localhost:3000/docs**
 
 Tạo link: `POST /api/urls` với body `{ "url": "https://..." }`.  
@@ -241,6 +261,7 @@ src/
   routes/           # HTTP handlers
   workers/          # Flush click định kỳ
   sql/schema.sql    # DDL
+web/                # Giao diện Vite + React
 docker-compose.yml  # MySQL + Redis local
 ```
 

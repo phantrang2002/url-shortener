@@ -12,6 +12,10 @@ export const config = {
   host: process.env.HOST || '0.0.0.0',
   baseUrl: (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, ''),
   workerId: intEnv('WORKER_ID', 1),
+  corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
 
   mysql: {
     host: process.env.MYSQL_HOST || '127.0.0.1',
