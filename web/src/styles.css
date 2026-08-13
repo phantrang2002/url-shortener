@@ -38,6 +38,12 @@ a {
   font: inherit;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 .page {
   width: min(1080px, calc(100% - 32px));
   margin: 0 auto;
@@ -67,12 +73,34 @@ a {
 }
 
 .lang {
+  --aura: 200 245 66;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
   padding: 8px 12px;
   border-radius: 999px;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.25s ease;
+}
+
+.lang:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(200, 245, 66, 0.35);
+  box-shadow:
+    0 0 0 4px rgb(var(--aura) / 0.16),
+    0 0 18px rgb(var(--aura) / 0.28);
+}
+
+.lang:active,
+.lang:focus-visible {
+  outline: none;
+  border-color: rgba(200, 245, 66, 0.55);
+  box-shadow:
+    0 0 0 6px rgb(var(--aura) / 0.22),
+    0 0 26px rgb(var(--aura) / 0.4);
 }
 
 .grid {
@@ -87,6 +115,19 @@ a {
   border-radius: 20px;
   padding: 22px;
   box-shadow: var(--shadow);
+  animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.panel:nth-child(1) {
+  animation-delay: 0.04s;
+}
+
+.panel:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.panel:nth-child(n + 3) {
+  animation-delay: 0.16s;
 }
 
 .panel--wide {
@@ -98,6 +139,11 @@ a {
   font-family: Syne, sans-serif;
   font-size: 1.35rem;
   letter-spacing: -0.03em;
+}
+
+.panel h2 + .stack,
+.panel h2 + .ticket {
+  margin-top: 18px;
 }
 
 .hint {
@@ -124,6 +170,10 @@ input {
   color: var(--ink);
   border-radius: 12px;
   padding: 12px 14px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
 
 .clearable {
@@ -158,11 +208,24 @@ input {
   line-height: 1;
   font-size: 1.25rem;
   cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.25s ease;
 }
 
 .clearable__btn:hover {
   color: var(--ink);
   background: rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 0 0 4px rgb(200 245 66 / 0.12),
+    0 0 14px rgb(200 245 66 / 0.22);
+}
+
+.clearable__btn:active {
+  box-shadow:
+    0 0 0 5px rgb(200 245 66 / 0.18),
+    0 0 18px rgb(200 245 66 / 0.32);
 }
 
 .clearable input[type='datetime-local'] + .clearable__btn {
@@ -172,6 +235,7 @@ input {
 input:focus {
   outline: 2px solid rgba(200, 245, 66, 0.45);
   border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(200, 245, 66, 0.08);
 }
 
 input.input--error {
@@ -190,6 +254,7 @@ input.input--error:focus {
 }
 
 .btn {
+  --aura: 200 245 66;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -198,6 +263,26 @@ input.input--error:focus {
   padding: 10px 14px;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease,
+    box-shadow 0.25s ease;
+}
+
+.btn:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 5px rgb(var(--aura) / 0.16),
+    0 0 20px rgb(var(--aura) / 0.32);
+}
+
+.btn:active:not(:disabled),
+.btn:focus-visible:not(:disabled) {
+  outline: none;
+  box-shadow:
+    0 0 0 7px rgb(var(--aura) / 0.22),
+    0 0 28px rgb(var(--aura) / 0.45);
 }
 
 .btn:disabled {
@@ -206,6 +291,7 @@ input.input--error:focus {
 }
 
 .btn--primary {
+  --aura: 200 245 66;
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
@@ -213,15 +299,26 @@ input.input--error:focus {
 }
 
 .btn--ghost {
+  --aura: 232 234 223;
   background: transparent;
   border-color: var(--line);
   color: var(--ink);
 }
 
+.btn--ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(232, 234, 223, 0.28);
+}
+
 .btn--danger {
+  --aura: 255 107 74;
   background: transparent;
   border-color: rgba(255, 107, 74, 0.45);
   color: var(--danger);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: rgba(255, 107, 74, 0.1);
 }
 
 .banner {
@@ -229,6 +326,7 @@ input.input--error:focus {
   margin: 0;
   padding: 12px 14px;
   border-radius: 12px;
+  animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .banner--err {
@@ -257,6 +355,8 @@ input.input--error:focus {
   border: 1px dashed var(--line);
   border-radius: 16px;
   padding: 18px 18px 16px;
+  animation: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 0.25s ease;
 }
 
 .ticket--gone {
@@ -337,9 +437,41 @@ input.input--error:focus {
   margin-top: 16px;
 }
 
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (max-width: 780px) {
   .grid,
   .ticket__dates {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .panel,
+  .banner,
+  .ticket {
+    animation: none;
+  }
+
+  .lang,
+  .btn,
+  input,
+  .clearable__btn,
+  .ticket {
+    transition: none;
   }
 }
