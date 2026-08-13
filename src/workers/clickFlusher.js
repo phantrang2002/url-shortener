@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { getRedis, isRedisAvailable, RedisKeys } from '../cache/redis.js';
 import { getPool } from '../db/pool.js';
+import { log } from '../logger.js';
 
 /**
  * Flush buffered Redis click counters into MySQL in batches.
@@ -55,7 +56,7 @@ export function startClickFlusher() {
   const interval = config.clickFlushIntervalMs;
   const timer = setInterval(() => {
     flushClicksOnce().catch((err) => {
-      console.warn('[click-flusher]', err.message);
+      log.warn('flusher', err.message);
     });
   }, interval);
   timer.unref?.();

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { config } from '../config.js';
+import { log } from '../logger.js';
 import {
   bufferClick,
   cacheGet,
@@ -122,6 +123,7 @@ async function loadFromDb(code) {
  */
 async function fetchAndCache(code) {
   return urlLookupFlight.do(code, async () => {
+    log.info('mysql', `SELECT ${code}`);
     const row = await loadFromDb(code);
     if (!row) {
       await cacheSetNegative(code);
@@ -159,7 +161,7 @@ export async function resolveUrl(code) {
 
   if (cached.value !== undefined && isUsable(cached.value)) {
     if (cached.earlyRefresh) {
-      // Serve cached value; refresh caches without blocking the redirect.
+      log.info('redis', `REFRESH ${code}  (serve cache, reload DB in background)`);
       void fetchAndCache(code);
     }
     void bufferClick(code);
