@@ -48,29 +48,31 @@ export function LinkTicket({ t, locale, item, busy, onRefresh, onDisable }) {
         </div>
       </dl>
 
-      <div className="ticket__actions">
-        <button type="button" className="btn btn--ghost" onClick={copy}>
-          {copied ? t.copied : t.copy}
-        </button>
-        <a className="btn btn--ghost" href={item.shortUrl} target="_blank" rel="noreferrer">
-          {t.open}
-        </a>
-        {onRefresh && (
-          <button type="button" className="btn btn--ghost" onClick={() => onRefresh(item.code)} disabled={busy}>
-            {t.refresh}
+      {active && (
+        <div className="ticket__actions">
+          <button type="button" className="btn btn--ghost" onClick={copy}>
+            {copied ? t.copied : t.copy}
           </button>
-        )}
-        {onDisable && active && (
-          <button
-            type="button"
-            className="btn btn--danger"
-            onClick={() => onDisable(item.code)}
-            disabled={busy}
-          >
-            {busy ? t.disabling : t.disable}
-          </button>
-        )}
-      </div>
+          <a className="btn btn--ghost" href={item.shortUrl} target="_blank" rel="noreferrer">
+            {t.open}
+          </a>
+          {onRefresh && (
+            <button type="button" className="btn btn--ghost" onClick={() => onRefresh(item.code)} disabled={busy}>
+              {t.refresh}
+            </button>
+          )}
+          {onDisable && (
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={() => onDisable(item.code)}
+              disabled={busy}
+            >
+              {busy ? t.disabling : t.disable}
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }
