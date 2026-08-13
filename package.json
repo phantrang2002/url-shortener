@@ -8,12 +8,15 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "node --test test/**/*.test.js",
-    "db:migrate": "node scripts/migrate.js"
+    "db:migrate": "node scripts/migrate.js",
+    "dev:web": "npm run dev --prefix web",
+    "build:web": "npm run build --prefix web"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@fastify/cors": "^11.3.0",
     "@fastify/swagger": "^9.8.1",
     "@fastify/swagger-ui": "^6.1.1",
     "dotenv": "^16.4.7",
