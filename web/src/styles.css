@@ -131,6 +131,21 @@ input:focus {
   border-color: var(--accent);
 }
 
+input.input--error {
+  border-color: var(--danger);
+}
+
+input.input--error:focus {
+  outline-color: rgba(255, 107, 74, 0.45);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

@@ -7,6 +7,15 @@ import { loadHistory, patchHistory, removeHistory, upsertHistory } from './stora
 
 const CODE_PATTERN = /^[0-9A-Za-z]{1,16}$/;
 
+function FieldError({ id, message }) {
+  if (!message) return null;
+  return (
+    <p className="field-error" id={id} role="alert">
+      {message}
+    </p>
+  );
+}
+
 export function App() {
   const [locale, setLocale] = useState('en');
   const t = messages[locale];
@@ -18,7 +27,10 @@ export function App() {
   const [creating, setCreating] = useState(false);
   const [looking, setLooking] = useState(false);
   const [busyCode, setBusyCode] = useState('');
-  const [error, setError] = useState('');
+  const [urlError, setUrlError] = useState('');
+  const [expiresError, setExpiresError] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const [latest, setLatest] = useState(null);
   const [history, setHistory] = useState(() => loadHistory());
@@ -44,14 +56,47 @@ export function App() {
     });
   }
 
+  function clearCreateErrors() {
+    setUrlError('');
+    setExpiresError('');
+  }
+
+  function validateCreate() {
+    let ok = true;
+    const trimmed = url.trim();
+    if (!trimmed) {
+      setUrlError(t.errorEmptyUrl);
+      ok = false;
+    } else {
+      try {
+        const parsed = new URL(trimmed);
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          setUrlError(t.errorInvalidUrl);
+          ok = false;
+        }
+      } catch {
+        setUrlError(t.errorInvalidUrl);
+        ok = false;
+      }
+    }
+
+    if (expiresLocal) {
+      const iso = toIsoFromLocal(expiresLocal);
+      if (!iso || new Date(iso).getTime() <= Date.now()) {
+        setExpiresError(t.errorExpiryPast);
+        ok = false;
+      }
+    }
+
+    return ok;
+  }
+
   async function onCreate(event) {
     event.preventDefault();
-    setError('');
+    clearCreateErrors();
+    setActionError('');
     setNotice('');
-    if (!url.trim()) {
-      setError(t.errorEmptyUrl);
-      return;
-    }
+    if (!validateCreate()) return;
 
     setCreating(true);
     try {
@@ -71,7 +116,9 @@ export function App() {
       setExpiresLocal('');
       showResult();
     } catch (err) {
-      setError(err.message);
+      const message = err.message || '';
+      if (/expires/i.test(message)) setExpiresError(message);
+      else setUrlError(message);
     } finally {
       setCreating(false);
     }
@@ -79,17 +126,18 @@ export function App() {
 
   async function onLookup(event) {
     event.preventDefault();
-    setError('');
+    setCodeError('');
+    setActionError('');
     setNotice('');
     const raw = codeInput.trim();
     if (!raw) {
-      setError(t.errorEmptyCode);
+      setCodeError(t.errorEmptyCode);
       return;
     }
 
     const code = extractCode(raw);
     if (!CODE_PATTERN.test(code)) {
-      setError(t.errorInvalidCode);
+      setCodeError(t.errorInvalidCode);
       return;
     }
 
@@ -103,14 +151,14 @@ export function App() {
       );
       showResult();
     } catch (err) {
-      setError(err.message);
+      setCodeError(err.message);
     } finally {
       setLooking(false);
     }
   }
 
   async function onRefresh(code) {
-    setError('');
+    setActionError('');
     setNotice('');
     setBusyCode(code);
     try {
@@ -118,7 +166,7 @@ export function App() {
       setLatest(meta);
       remember(meta);
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setBusyCode('');
     }
@@ -126,7 +174,7 @@ export function App() {
 
   async function onDisable(code) {
     if (!window.confirm(t.confirmDisable)) return;
-    setError('');
+    setActionError('');
     setNotice('');
     setBusyCode(code);
     try {
@@ -137,7 +185,7 @@ export function App() {
       if (/not found/i.test(err.message)) {
         setHistory((prev) => removeHistory(prev, code));
       }
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setBusyCode('');
     }
@@ -163,25 +211,38 @@ export function App() {
         <section className="panel">
           <h2>{t.createTitle}</h2>
           <p className="hint">{t.createHint}</p>
-          <form onSubmit={onCreate} className="form">
+          <form onSubmit={onCreate} className="form" noValidate>
             <label>
               {t.urlLabel}
               <input
                 type="url"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  if (urlError) setUrlError('');
+                }}
                 placeholder={t.urlPlaceholder}
                 autoComplete="url"
-                required
+                className={urlError ? 'input--error' : ''}
+                aria-invalid={Boolean(urlError)}
+                aria-describedby={urlError ? 'url-error' : undefined}
               />
+              <FieldError id="url-error" message={urlError} />
             </label>
             <label>
               {t.expiryLabel}
               <input
                 type="datetime-local"
                 value={expiresLocal}
-                onChange={(e) => setExpiresLocal(e.target.value)}
+                onChange={(e) => {
+                  setExpiresLocal(e.target.value);
+                  if (expiresError) setExpiresError('');
+                }}
+                className={expiresError ? 'input--error' : ''}
+                aria-invalid={Boolean(expiresError)}
+                aria-describedby={expiresError ? 'expires-error' : undefined}
               />
+              <FieldError id="expires-error" message={expiresError} />
             </label>
             <button type="submit" className="btn btn--primary" disabled={creating}>
               {creating ? t.shortening : t.shorten}
@@ -192,16 +253,23 @@ export function App() {
         <section className="panel">
           <h2>{t.lookupTitle}</h2>
           <p className="hint">{t.lookupHint}</p>
-          <form onSubmit={onLookup} className="form">
+          <form onSubmit={onLookup} className="form" noValidate>
             <label>
               {t.codeLabel}
               <input
                 value={codeInput}
-                onChange={(e) => setCodeInput(e.target.value)}
+                onChange={(e) => {
+                  setCodeInput(e.target.value);
+                  if (codeError) setCodeError('');
+                }}
                 placeholder={t.codePlaceholder}
                 autoComplete="off"
                 spellCheck="false"
+                className={codeError ? 'input--error' : ''}
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? 'code-error' : undefined}
               />
+              <FieldError id="code-error" message={codeError} />
             </label>
             <button type="submit" className="btn btn--primary" disabled={looking}>
               {looking ? t.looking : t.lookup}
@@ -209,8 +277,8 @@ export function App() {
           </form>
         </section>
 
-        {error && <p className="banner banner--err">{error}</p>}
         {notice && <p className="banner banner--ok">{notice}</p>}
+        {actionError && <p className="banner banner--err">{actionError}</p>}
 
         {latestView && (
           <section className="panel panel--wide" ref={resultRef}>

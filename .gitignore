@@ -6,3 +6,4 @@ coverage/
 *.log
 .npm/
 .cursor/
+EASY_GUIDE.md
