@@ -4,8 +4,9 @@
 url-shortener/
 ├── src/
 │   ├── index.js           # Process entry: wiring, listen, graceful shutdown
-│   ├── app.js             # Fastify app factory (routes, health, error handler)
+│   ├── app.js             # Fastify app factory (CORS, routes, health, error handler)
 │   ├── config.js          # Env → typed config object
+│   ├── logger.js          # Pretty / JSON logs + Fastify logger options
 │   ├── id/                # Snowflake + Base62
 │   ├── cache/             # L1, Redis client, cache strategy, singleflight
 │   ├── db/                # MySQL pool
@@ -15,12 +16,14 @@ url-shortener/
 │   ├── workers/           # Click flusher interval
 │   └── sql/schema.sql     # DDL
 ├── scripts/migrate.js     # Apply schema via mysql2
-├── test/                  # node:test unit tests
+├── test/                  # node:test (id, cache, extractCode)
 ├── web/                   # Vite + React UI (create / inspect / local history)
+│   ├── src/               # App, api, i18n, theme, storage, components
+│   └── vite.config.js     # :5173; proxies /api and /health to :3000
 ├── docker-compose.yml
 ├── .env.example
 ├── package.json
 └── docs/                  # Project documentation (this tree)
 ```
 
-Application code lives under `src/`. Tests mirror core pure modules (`id`, `cache`) under `test/`.
+API code lives under `src/`. The UI is a separate package under `web/`. Tests cover pure modules (`id`, `cache`) plus `web/src/extractCode.js`.

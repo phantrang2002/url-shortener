@@ -2,10 +2,12 @@
 
 ## Runtime stack
 
-- **API**: Node.js ≥20, Fastify 5 (ESM), Zod validation, OpenAPI via `@fastify/swagger` + UI at `/docs`
+- **API**: Node.js ≥20, Fastify 5 (ESM), Zod validation, CORS, OpenAPI via `@fastify/swagger` + UI at `/docs`
 - **DB**: MySQL 8.4 (`urls` table; see `src/sql/schema.sql`)
 - **Cache**: Redis 7 (ioredis); optional degradation when unavailable
-- **Local deps**: `docker compose` starts MySQL + Redis; app runs on the host by default
+- **UI**: Vite + React 19 in `web/` (host process on `:5173`; proxies `/api` to the API)
+- **Logs**: pretty TTY by default; JSON when `LOG_FORMAT=json` or `NODE_ENV=production` (`src/logger.js`)
+- **Local deps**: `docker compose` starts MySQL + Redis; API and UI run on the host by default
 
 ## Docker Compose
 
@@ -32,3 +34,5 @@ Schema can also be applied with `npm run db:migrate` (`scripts/migrate.js`).
 ## Process lifecycle
 
 `src/index.js`: connect Redis → warm MySQL pool → `buildApp()` → start click flusher → listen. On `SIGINT`/`SIGTERM`: stop flusher, close app, pool, Redis.
+
+`buildApp()` enables `trustProxy`, registers CORS, then Swagger, `/health`, URL routes, and redirect. Pretty-mode HTTP access logs are an `onResponse` hook (see [logging.md](../code-standard/logging.md)).

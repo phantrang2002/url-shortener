@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { log } from '../logger.js';
 import { getL1 } from './l1.js';
 import { getRedis, isRedisAvailable, RedisKeys } from './redis.js';
 
@@ -61,16 +62,29 @@ export function isUsable(payload) {
   return Boolean(payload) && payload.isActive !== false && !isExpired(payload);
 }
 
+function l1Meta(l1, code, ttlMs = l1.getRemainingTTL?.(code)) {
+  return {
+    ttl: Number.isFinite(ttlMs) ? `${ttlMs}ms` : undefined,
+    size: `${l1.size}/${l1.max}`,
+  };
+}
+
 /**
  * Cache-aside helpers with Redis degradation.
  */
 export async function cacheGet(code) {
   const l1 = getL1();
   if (l1.has(code)) {
-    return { source: 'l1', value: l1.get(code) };
+    const remainingMs = l1.getRemainingTTL?.(code);
+    const value = l1.get(code);
+    log.info('l1', `HIT  ${code}${value === null ? '  (negative)' : ''}`, l1Meta(l1, code, remainingMs));
+    return { source: 'l1', value };
   }
 
+  log.info('l1', `MISS ${code}`, { size: `${l1.size}/${l1.max}` });
+
   if (!isRedisAvailable()) {
+    log.info('redis', 'SKIP unavailable — falling through to DB');
     return { source: 'none', value: undefined };
   }
 
@@ -79,22 +93,24 @@ export async function cacheGet(code) {
     const missKey = RedisKeys.miss(code);
     const missed = await redis.get(missKey);
     if (missed !== null) {
+      log.info('redis', `HIT  ${missKey}  (negative)`);
       l1.set(code, null);
+      log.info('l1', `SET  ${code}  (negative from Redis)`, l1Meta(l1, code));
       return { source: 'negative', value: null };
     }
 
-    const raw = await redis.get(RedisKeys.url(code));
+    const urlKey = RedisKeys.url(code);
+    const raw = await redis.get(urlKey);
     if (raw === null) {
+      log.info('redis', `MISS ${urlKey}`);
       return { source: 'none', value: undefined };
     }
 
     const value = JSON.parse(raw);
-    l1.set(code, value);
-
-    // Probabilistic early refresh signal (caller may revalidate)
+    let ttl;
     let earlyRefresh = false;
     try {
-      const ttl = await redis.ttl(RedisKeys.url(code));
+      ttl = await redis.ttl(urlKey);
       if (ttl > 0) {
         earlyRefresh = shouldEarlyRefresh(ttl, config.cache.softRefreshWindowSeconds);
       }
@@ -102,21 +118,33 @@ export async function cacheGet(code) {
       // ignore ttl probe failures
     }
 
+    log.info('redis', `HIT  ${urlKey}`, {
+      ttl: ttl > 0 ? `${ttl}s` : undefined,
+      fill: 'l1',
+      earlyRefresh: earlyRefresh || undefined,
+    });
+    l1.set(code, value);
+    log.info('l1', `SET  ${code}  (from Redis)`, l1Meta(l1, code));
+
     return { source: 'redis', value, earlyRefresh };
   } catch (err) {
-    console.warn('[cache] get failed:', err.message);
+    log.warn('cache', `get failed: ${err.message}`);
     return { source: 'none', value: undefined };
   }
 }
 
 export async function cacheSet(code, payload) {
+  if (payload === null) {
+    await cacheSetNegative(code);
+    return;
+  }
+
   const l1 = getL1();
   l1.set(code, payload);
+  log.info('l1', `SET  ${code}`, l1Meta(l1, code));
 
-  if (!isRedisAvailable() || payload === null) {
-    if (payload === null) {
-      await cacheSetNegative(code);
-    }
+  if (!isRedisAvailable()) {
+    log.info('redis', 'SKIP unavailable — L1 only');
     return;
   }
 
@@ -128,38 +156,45 @@ export async function cacheSet(code, payload) {
       .set(RedisKeys.url(code), JSON.stringify(payload), 'EX', ttl)
       .del(RedisKeys.miss(code))
       .exec();
+    log.info('redis', `SET  ${RedisKeys.url(code)}`, { ttl: `${ttl}s` });
   } catch (err) {
-    console.warn('[cache] set failed:', err.message);
+    log.warn('cache', `set failed: ${err.message}`);
   }
 }
 
 export async function cacheSetNegative(code) {
   const l1 = getL1();
   l1.set(code, null);
+  log.info('l1', `SET  ${code}  (negative)`, l1Meta(l1, code));
 
-  if (!isRedisAvailable()) return;
+  if (!isRedisAvailable()) {
+    log.info('redis', 'SKIP unavailable — L1 negative only');
+    return;
+  }
 
   try {
     const redis = getRedis();
-    await redis.set(
-      RedisKeys.miss(code),
-      '1',
-      'EX',
-      jitteredTtl(config.cache.negativeTtlSeconds),
-    );
+    const ttl = jitteredTtl(config.cache.negativeTtlSeconds);
+    await redis.set(RedisKeys.miss(code), '1', 'EX', ttl);
+    log.info('redis', `SET  ${RedisKeys.miss(code)}  (negative)`, { ttl: `${ttl}s` });
   } catch (err) {
-    console.warn('[cache] negative set failed:', err.message);
+    log.warn('cache', `negative set failed: ${err.message}`);
   }
 }
 
 export async function cacheInvalidate(code) {
   getL1().delete(code);
-  if (!isRedisAvailable()) return;
+  log.info('l1', `DEL  ${code}`);
+  if (!isRedisAvailable()) {
+    log.info('redis', 'SKIP unavailable — L1 deleted only');
+    return;
+  }
   try {
     const redis = getRedis();
     await redis.del(RedisKeys.url(code), RedisKeys.miss(code));
+    log.info('redis', `DEL  ${RedisKeys.url(code)}, ${RedisKeys.miss(code)}`);
   } catch (err) {
-    console.warn('[cache] invalidate failed:', err.message);
+    log.warn('cache', `invalidate failed: ${err.message}`);
   }
 }
 
@@ -175,9 +210,10 @@ export async function bufferClick(code) {
       .incr(RedisKeys.clicks(code))
       .sadd(RedisKeys.clicksSet, code)
       .exec();
+    log.info('redis', `INCR ${RedisKeys.clicks(code)}`);
     return true;
   } catch (err) {
-    console.warn('[cache] click buffer failed:', err.message);
+    log.warn('cache', `click buffer failed: ${err.message}`);
     return false;
   }
 }

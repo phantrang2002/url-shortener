@@ -14,6 +14,7 @@ Node.js + MySQL + Redis URL shortener with **Snowflake → Base62** IDs, multi-l
 - **MySQL 8** source of truth
 - **Redis 7** L2 cache + click buffer
 - **In-process LRU (L1)** for hot keys
+- **Structured logs** — pretty on TTY; JSON when `LOG_FORMAT=json` or `NODE_ENV=production`
 
 ### ID generation
 
@@ -135,8 +136,9 @@ Vite proxies `/api` to the Fastify server. Short links still open on `BASE_URL` 
 ```text
 src/
   index.js          # Boot: Redis → MySQL → app → click flusher
-  app.js            # Fastify factory + routes
+  app.js            # Fastify factory + CORS + routes
   config.js         # .env
+  logger.js         # Pretty / JSON logs
   id/               # Snowflake + Base62
   cache/            # L1, Redis, strategy, singleflight
   db/               # MySQL pool (mysql2)
@@ -252,8 +254,9 @@ Redirect: `GET /:code` → HTTP 302.
 ```text
 src/
   index.js          # Khởi động: Redis → MySQL → app → click flusher
-  app.js            # Tạo Fastify, gắn routes
+  app.js            # Tạo Fastify, CORS, gắn routes
   config.js         # Đọc .env
+  logger.js         # Log pretty / JSON
   id/               # Snowflake + Base62
   cache/            # L1, Redis, strategy, singleflight
   db/               # MySQL pool (mysql2)

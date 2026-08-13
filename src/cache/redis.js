@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { config } from '../config.js';
+import { log } from '../logger.js';
 
 /** @type {import('ioredis').Redis | null} */
 let client = null;
@@ -27,7 +28,7 @@ export function getRedis() {
 
     client.on('error', (err) => {
       redisAvailable = false;
-      console.warn('[redis] error:', err.message);
+      log.warn('redis', err.message);
     });
     client.on('connect', () => {
       redisAvailable = true;
@@ -48,21 +49,30 @@ export async function connectRedis() {
     }
     await redis.ping();
     redisAvailable = true;
+    log.info('redis', 'connected', {
+      host: config.redis.url || `${config.redis.host}:${config.redis.port}`,
+    });
   } catch (err) {
     redisAvailable = false;
-    console.warn('[redis] unavailable, degrading to DB+L1:', err.message);
+    log.warn('redis', `unavailable, degrading to DB+L1: ${err.message}`);
   }
   return redis;
 }
 
 export async function closeRedis() {
   if (client) {
-    try {
-      await client.quit();
-    } catch {
-      client.disconnect();
-    }
+    const redis = client;
     client = null;
+    try {
+      await Promise.race([
+        redis.quit(),
+        new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('quit timeout')), 1000);
+        }),
+      ]);
+    } catch {
+      redis.disconnect();
+    }
   }
 }
 

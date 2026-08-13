@@ -10,7 +10,7 @@ Provide a small, production-shaped **URL shortener** service: turn long `http(s)
 2. **Scalable ID allocation** — Snowflake + Base62 so multiple API instances can create codes without a shared auto-increment bottleneck (distinct `WORKER_ID`).
 3. **Read-your-writes on create** — write-through cache so a newly created short URL redirects immediately.
 4. **Graceful degradation** — if Redis is down, continue serving from MySQL (+ L1); click buffering simply skips.
-5. **Operability** — OpenAPI/Swagger UI for manual API exercise; Docker Compose for MySQL/Redis locally.
+5. **Operability** — OpenAPI/Swagger UI at `/docs`; React UI in `web/` for create/inspect/delete; Docker Compose for MySQL/Redis locally.
 
 ## Non-goals (not present in codebase)
 

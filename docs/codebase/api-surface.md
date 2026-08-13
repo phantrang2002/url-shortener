@@ -15,7 +15,12 @@ OpenAPI JSON: `http://localhost:3000/docs/json`
 
 ## Error shape
 
-Most failures: `{ "error": "<message>" }` with `statusCode` from service (`400`/`404`/`410`/`500`). Global Fastify error handler in `app.js` uses the same shape.
+Most failures: `{ "error": "<message>" }` with `statusCode` from service (`400`/`404`/`410`/`500`). Global Fastify error handler in `app.js` uses the same shape (and logs 5xx).
+
+## CORS & empty JSON bodies
+
+- `@fastify/cors` allows origins in `CORS_ORIGIN` (comma-separated; default `http://localhost:5173`). Methods: `GET`, `POST`, `DELETE`, `OPTIONS`.
+- Empty `application/json` bodies (common on browser GET/DELETE) parse as `undefined`, not a 400.
 
 ## Path reservations
 

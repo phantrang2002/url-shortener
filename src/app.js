@@ -1,13 +1,44 @@
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 import cors from '@fastify/cors';
 import { config } from './config.js';
+import { createFastifyLoggerOptions, isJsonLogs } from './logger.js';
 import { registerSwagger } from './plugins/swagger.js';
 import { urlRoutes } from './routes/urls.js';
 import { redirectRoutes } from './routes/redirect.js';
 
+function registerHttpLogger(app) {
+  if (isJsonLogs()) return;
+
+  app.addHook('onResponse', (request, reply, done) => {
+    if (request.url === '/favicon.ico') {
+      done();
+      return;
+    }
+
+    const status = reply.statusCode;
+    const ms = Number((reply.elapsedTime ?? 0).toFixed(1));
+    const msg = `${request.method} ${request.url}  →  ${status}  ${ms}ms`;
+    const payload = { tag: 'http', method: request.method, url: request.url, status, ms };
+    if (request.routeError?.message) {
+      payload.error = request.routeError.message;
+    }
+
+    if (status >= 500) request.log.error(payload, msg);
+    else if (status >= 400) request.log.warn(payload, msg);
+    else request.log.info(payload, msg);
+
+    done();
+  });
+}
+
 export async function buildApp() {
   const app = Fastify({
-    logger: true,
+    logger: createFastifyLoggerOptions(),
+    logController: new LogController({
+      disableRequestLogging: isJsonLogs()
+        ? (request) => request.url === '/favicon.ico'
+        : true,
+    }),
     trustProxy: true,
   });
 
@@ -56,8 +87,18 @@ export async function buildApp() {
   await app.register(urlRoutes);
   await app.register(redirectRoutes);
 
-  app.setErrorHandler((err, _request, reply) => {
+  registerHttpLogger(app);
+
+  app.setErrorHandler((err, request, reply) => {
     const status = err.statusCode || 500;
+    request.routeError = err;
+    try {
+      if (status >= 500) {
+        request.log.error({ tag: 'http', err }, err.message || 'Internal error');
+      }
+    } catch {
+      // logging must not mask the original error
+    }
     reply.code(status).send({ error: err.message || 'Internal error' });
   });
 
