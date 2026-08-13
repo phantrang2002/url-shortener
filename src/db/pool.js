@@ -1,0 +1,29 @@
+import mysql from 'mysql2/promise';
+import { config } from '../config.js';
+
+/** @type {import('mysql2/promise').Pool | null} */
+let pool = null;
+
+export function getPool() {
+  if (!pool) {
+    pool = mysql.createPool({
+      host: config.mysql.host,
+      port: config.mysql.port,
+      user: config.mysql.user,
+      password: config.mysql.password,
+      database: config.mysql.database,
+      waitForConnections: true,
+      connectionLimit: config.mysql.connectionLimit,
+      namedPlaceholders: true,
+      timezone: 'Z',
+    });
+  }
+  return pool;
+}
+
+export async function closePool() {
+  if (pool) {
+    await pool.end();
+    pool = null;
+  }
+}
