@@ -141,9 +141,21 @@ export function App() {
       return;
     }
 
+    const known = history.find((item) => item.code === code);
+    if (known?.isActive === false) {
+      setCodeError(t.errorInactiveCode);
+      return;
+    }
+
     setLooking(true);
     try {
       const meta = await getUrlMeta(code);
+      if (meta.isActive === false) {
+        remember(meta);
+        setLatest((prev) => (prev && prev.code === meta.code ? meta : prev));
+        setCodeError(t.errorInactiveCode);
+        return;
+      }
       setLatest(meta);
       remember(meta);
       setNotice(
@@ -160,9 +172,17 @@ export function App() {
   async function onRefresh(code) {
     setActionError('');
     setNotice('');
+    const known = history.find((item) => item.code === code);
+    if (known?.isActive === false) return;
+
     setBusyCode(code);
     try {
       const meta = await getUrlMeta(code);
+      if (meta.isActive === false) {
+        remember(meta);
+        setLatest((prev) => (prev && prev.code === meta.code ? meta : prev));
+        return;
+      }
       setLatest(meta);
       remember(meta);
     } catch (err) {

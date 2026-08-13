@@ -39,6 +39,7 @@ export const messages = {
     errorExpiryPast: 'Expiry must be in the future.',
     errorEmptyCode: 'Enter a code or short URL.',
     errorInvalidCode: 'Could not read a short code. Use http://localhost:3000/CODE or the Base62 code.',
+    errorInactiveCode: 'This short link is inactive.',
   },
   vi: {
     brand: 'Shortlink',
@@ -80,5 +81,6 @@ export const messages = {
     errorExpiryPast: 'Thời điểm hết hạn phải ở tương lai.',
     errorEmptyCode: 'Nhập mã hoặc short URL.',
     errorInvalidCode: 'Không đọc được mã. Dùng http://localhost:3000/CODE hoặc mã Base62.',
+    errorInactiveCode: 'Short link này đã tắt.',
   },
 };
