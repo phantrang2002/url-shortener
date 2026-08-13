@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { createUrl, deactivateUrl, extractCode, getUrlMeta } from './api.js';
+import { ClearableInput } from './components/ClearableInput.jsx';
 import { LinkTicket } from './components/LinkTicket.jsx';
 import { toIsoFromLocal } from './format.js';
 import { messages } from './i18n.js';
@@ -234,16 +235,21 @@ export function App() {
           <form onSubmit={onCreate} className="form" noValidate>
             <label>
               {t.urlLabel}
-              <input
+              <ClearableInput
                 type="url"
                 value={url}
                 onChange={(e) => {
                   setUrl(e.target.value);
                   if (urlError) setUrlError('');
                 }}
+                onClear={() => {
+                  setUrl('');
+                  if (urlError) setUrlError('');
+                }}
+                clearLabel={t.clear}
                 placeholder={t.urlPlaceholder}
                 autoComplete="url"
-                className={urlError ? 'input--error' : ''}
+                error={urlError}
                 aria-invalid={Boolean(urlError)}
                 aria-describedby={urlError ? 'url-error' : undefined}
               />
@@ -251,14 +257,19 @@ export function App() {
             </label>
             <label>
               {t.expiryLabel}
-              <input
+              <ClearableInput
                 type="datetime-local"
                 value={expiresLocal}
                 onChange={(e) => {
                   setExpiresLocal(e.target.value);
                   if (expiresError) setExpiresError('');
                 }}
-                className={expiresError ? 'input--error' : ''}
+                onClear={() => {
+                  setExpiresLocal('');
+                  if (expiresError) setExpiresError('');
+                }}
+                clearLabel={t.clear}
+                error={expiresError}
                 aria-invalid={Boolean(expiresError)}
                 aria-describedby={expiresError ? 'expires-error' : undefined}
               />
@@ -276,16 +287,21 @@ export function App() {
           <form onSubmit={onLookup} className="form" noValidate>
             <label>
               {t.codeLabel}
-              <input
+              <ClearableInput
                 value={codeInput}
                 onChange={(e) => {
                   setCodeInput(e.target.value);
                   if (codeError) setCodeError('');
                 }}
+                onClear={() => {
+                  setCodeInput('');
+                  if (codeError) setCodeError('');
+                }}
+                clearLabel={t.clear}
                 placeholder={t.codePlaceholder}
                 autoComplete="off"
                 spellCheck="false"
-                className={codeError ? 'input--error' : ''}
+                error={codeError}
                 aria-invalid={Boolean(codeError)}
                 aria-describedby={codeError ? 'code-error' : undefined}
               />

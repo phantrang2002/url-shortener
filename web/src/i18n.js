@@ -40,6 +40,7 @@ export const messages = {
     errorEmptyCode: 'Enter a code or short URL.',
     errorInvalidCode: 'Could not read a short code. Use http://localhost:3000/CODE or the Base62 code.',
     errorInactiveCode: 'This short link is inactive.',
+    clear: 'Clear',
   },
   vi: {
     brand: 'Shortlink',
@@ -82,5 +83,6 @@ export const messages = {
     errorEmptyCode: 'Nhập mã hoặc short URL.',
     errorInvalidCode: 'Không đọc được mã. Dùng http://localhost:3000/CODE hoặc mã Base62.',
     errorInactiveCode: 'Short link này đã tắt.',
+    clear: 'Xóa',
   },
 };

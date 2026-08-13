@@ -126,6 +126,49 @@ input {
   padding: 12px 14px;
 }
 
+.clearable {
+  position: relative;
+}
+
+.clearable--filled input {
+  padding-right: 42px;
+}
+
+.clearable--filled input[type='datetime-local'] {
+  padding-right: 72px;
+}
+
+.clearable__btn {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  bottom: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mute);
+  line-height: 1;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.clearable__btn:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.clearable input[type='datetime-local'] + .clearable__btn {
+  right: 36px;
+}
+
 input:focus {
   outline: 2px solid rgba(200, 245, 66, 0.45);
   border-color: var(--accent);
